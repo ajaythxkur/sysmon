@@ -50,7 +50,7 @@ jobs:
 
       - name: Prepare binary
         shell: bash
-        run:
+        run: |
           mkdir -p release
 
           if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
