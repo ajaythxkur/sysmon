@@ -19,6 +19,16 @@ fn gauge_color(pct: f64) -> Color {
     }
 }
 
+fn format_bytes(bytes: u64) -> String {
+    if bytes >= 1_048_576 {
+        format!("{:.1} MB/s", bytes as f64 / 1_048_576.0)
+    } else if bytes >= 1_024 {
+        format!("{:.1} KB/s", bytes as f64 / 1_024.0)
+    } else {
+        format!("{} B/s", bytes)
+    }
+}
+
 fn info_row(label: &str, value: &str) -> ratatui::text::Line<'static> {
     use ratatui::style::Modifier;
     use ratatui::text::Span;
@@ -42,10 +52,11 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(8),             // system info panel
-            Constraint::Length(core_rows * 3 + 1), // per-core CPU bars
-            Constraint::Length(5),             // global gauges
-            Constraint::Min(10),               // process table
+            Constraint::Length(8),                 // system info
+            Constraint::Length(core_rows * 3 + 1), // per-core CPU
+            Constraint::Length(5),                 // global gauges
+            Constraint::Length(3),                 // network I/O
+            Constraint::Min(10),                   // process table
         ])
         .split(f.area());
 
@@ -77,9 +88,7 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
 
     // split core_area into rows of 4
     let num_rows = (cpus.len() + 3) / 4;
-    let row_constraints: Vec<Constraint> = (0..num_rows)
-    .map(|_| Constraint::Length(3))
-    .collect();
+    let row_constraints: Vec<Constraint> = (0..num_rows).map(|_| Constraint::Length(3)).collect();
 
     let core_rows_areas = Layout::default()
         .direction(Direction::Vertical)
@@ -145,6 +154,21 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
         .percent(mem_pct as u16);
     f.render_widget(mem_gauge, top_chunks[1]);
 
+    let (rx, tx) = data.network_io();
+    let net_text = format!(
+        "  ↓ Download: {}    ↑ Upload: {}",
+        format_bytes(rx),
+        format_bytes(tx)
+    );
+    let net_panel = Paragraph::new(net_text)
+        .style(Style::default().fg(Color::Cyan))
+        .block(
+            Block::default()
+                .title(" Network I/O ")
+                .borders(Borders::ALL),
+        );
+    f.render_widget(net_panel, chunks[3]);
+
     let mut processes: Vec<_> = sys.processes().values().collect();
     processes.sort_by(|a, b| b.cpu_usage().partial_cmp(&a.cpu_usage()).unwrap());
 
@@ -158,7 +182,7 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
 
     let rows: Vec<Row> = processes
         .iter()
-        .take(chunks[3].height.saturating_sub(4) as usize)
+        .take(chunks[4].height.saturating_sub(4) as usize)
         .map(|p| {
             Row::new(vec![
                 Cell::from(p.pid().to_string()),
@@ -185,5 +209,5 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
             .borders(Borders::ALL),
     );
 
-    f.render_widget(process_table, chunks[3]);
+    f.render_widget(process_table, chunks[4]);
 }
