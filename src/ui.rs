@@ -2,7 +2,8 @@ use ratatui::{
     Frame,
     layout::{Constraint, Direction, Layout},
     style::{Color, Modifier, Style},
-    widgets::{Block, Borders, Cell, Gauge, Row, Table},
+    text::Text,
+    widgets::{Block, Borders, Cell, Gauge, Paragraph, Row, Table},
 };
 
 use crate::app::App;
@@ -18,18 +19,53 @@ fn gauge_color(pct: f64) -> Color {
     }
 }
 
+fn info_row(label: &str, value: &str) -> ratatui::text::Line<'static> {
+    use ratatui::style::Modifier;
+    use ratatui::text::Span;
+    ratatui::text::Line::from(vec![
+        Span::styled(
+            format!("{}: ", label),
+            Style::default()
+                .fg(Color::DarkGray)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(value.to_string(), Style::default().fg(Color::White)),
+    ])
+}
+
 pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
     let sys = &data.sys;
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([Constraint::Length(7), Constraint::Min(10)].as_ref())
+        .constraints([
+            Constraint::Length(8), // system info panel
+            Constraint::Length(5), // cpu + memory gauges
+            Constraint::Min(10),   // process table
+        ])
         .split(f.area());
 
     let top_chunks = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([Constraint::Percentage(50), Constraint::Percentage(50)].as_ref())
-        .split(chunks[0]);
+        .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
+        .split(chunks[1]);
+
+    let info_text = Text::from(vec![
+        info_row("Host", &data.hostname),
+        info_row("OS  ", &data.os_name),
+        info_row("Kernel", &data.kernel_version),
+        info_row("CPU ", &data.cpu_brand),
+        info_row("RAM ", &format!("{:.1} GB", data.total_memory_gb)),
+        info_row("Up  ", &SystemData::uptime_string()),
+    ]);
+
+    let info_panel = Paragraph::new(info_text).block(
+        Block::default()
+            .title(" System Info ")
+            .borders(Borders::ALL),
+    );
+
+    f.render_widget(info_panel, chunks[0]);
 
     let global_cpu = sys.global_cpu_usage();
     let cpu_gauge = Gauge::default()
@@ -74,7 +110,7 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
 
     let rows: Vec<Row> = processes
         .iter()
-        .take(chunks[1].height.saturating_sub(4) as usize)
+        .take(chunks[2].height.saturating_sub(4) as usize)
         .map(|p| {
             Row::new(vec![
                 Cell::from(p.pid().to_string()),
@@ -101,5 +137,5 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
             .borders(Borders::ALL),
     );
 
-    f.render_widget(process_table, chunks[1]);
+    f.render_widget(process_table, chunks[2]);
 }
