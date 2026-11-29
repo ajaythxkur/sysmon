@@ -57,6 +57,7 @@ pub fn draw(f: &mut Frame, app: &App, data: &SystemData) {
             Constraint::Length(5),                 // global gauges
             Constraint::Length(3),                 // network I/O
             Constraint::Min(10),                   // process table
+            Constraint::Length(1),                 // shortcut bar
         ])
         .split(f.area());
 
@@ -204,7 +205,7 @@ pub fn draw(f: &mut Frame, app: &App, data: &SystemData) {
         .collect();
 
     let title = format!(
-        " Processes — sort: {} (s to change, ↑↓ to scroll) ",
+        " Processes — sort: {} ",
         app.sort_mode.label()
     );
 
@@ -221,4 +222,8 @@ pub fn draw(f: &mut Frame, app: &App, data: &SystemData) {
     .block(Block::default().title(title).borders(Borders::ALL));
 
     f.render_widget(process_table, chunks[4]);
+
+    let shortcuts = Paragraph::new(" q: quit   s: cycle sort   ↑↓: scroll ")
+        .style(Style::default().fg(Color::DarkGray).bg(Color::Reset));
+    f.render_widget(shortcuts, chunks[5]);
 }
