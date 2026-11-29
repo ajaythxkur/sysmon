@@ -43,7 +43,7 @@ fn info_row(label: &str, value: &str) -> ratatui::text::Line<'static> {
     ])
 }
 
-pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
+pub fn draw(f: &mut Frame, app: &App, data: &SystemData) {
     let sys = &data.sys;
 
     let cpu_count = data.sys.cpus().len();
@@ -170,7 +170,18 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
     f.render_widget(net_panel, chunks[3]);
 
     let mut processes: Vec<_> = sys.processes().values().collect();
-    processes.sort_by(|a, b| b.cpu_usage().partial_cmp(&a.cpu_usage()).unwrap());
+
+    match &app.sort_mode {
+        crate::app::SortMode::Cpu => {
+            processes.sort_by(|a, b| b.cpu_usage().partial_cmp(&a.cpu_usage()).unwrap())
+        }
+        crate::app::SortMode::Memory => processes.sort_by(|a, b| b.memory().cmp(&a.memory())),
+        crate::app::SortMode::Name => processes.sort_by(|a, b| a.name().cmp(b.name())),
+    }
+
+    let visible = chunks[4].height.saturating_sub(4) as usize;
+    let start = app.scroll_offset;
+    let end = (start + visible).min(processes.len());
 
     let header = Row::new(vec!["PID", "Process Name", "CPU %", "Memory (MB)"])
         .style(
@@ -180,9 +191,8 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
         )
         .height(1);
 
-    let rows: Vec<Row> = processes
+    let rows: Vec<Row> = processes[start..end]
         .iter()
-        .take(chunks[4].height.saturating_sub(4) as usize)
         .map(|p| {
             Row::new(vec![
                 Cell::from(p.pid().to_string()),
@@ -192,6 +202,11 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
             ])
         })
         .collect();
+
+    let title = format!(
+        " Processes — sort: {} (s to change, ↑↓ to scroll) ",
+        app.sort_mode.label()
+    );
 
     let process_table = Table::new(
         rows,
@@ -203,11 +218,7 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
         ],
     )
     .header(header)
-    .block(
-        Block::default()
-            .title(" Active System Processes (Press 'q' to Quit) ")
-            .borders(Borders::ALL),
-    );
+    .block(Block::default().title(title).borders(Borders::ALL));
 
     f.render_widget(process_table, chunks[4]);
 }

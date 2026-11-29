@@ -2,9 +2,9 @@ mod app;
 mod system;
 mod ui;
 
-use std::time::{Duration, Instant};
 use crossterm::event::{self, Event};
 use ratatui::{Terminal, backend::CrosstermBackend};
+use std::time::{Duration, Instant};
 
 use app::App;
 use system::SystemData;
@@ -33,7 +33,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         if event::poll(timeout)? {
             if let Event::Key(key) = event::read()? {
-                app.on_key(key.code);
+                let process_count = data.sys.processes().len();
+                let visible_rows = 20; // approximate, good enough for scroll bounds
+                app.on_key(key.code, process_count, visible_rows);
             }
         }
 
@@ -49,6 +51,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Teardown
     crossterm::terminal::disable_raw_mode()?;
-    crossterm::execute!(terminal.backend_mut(), crossterm::terminal::LeaveAlternateScreen)?;
+    crossterm::execute!(
+        terminal.backend_mut(),
+        crossterm::terminal::LeaveAlternateScreen
+    )?;
     Ok(())
 }
