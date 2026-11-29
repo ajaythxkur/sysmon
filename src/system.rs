@@ -50,4 +50,10 @@ impl SystemData {
         let s = secs % 60;
         format!("{}h {}m {}s", h, m, s)
     }
+
+    pub fn network_io(&self) -> (u64, u64) {
+        let rx: u64 = self.networks.iter().map(|(_, n)| n.received()).sum();
+        let tx: u64 = self.networks.iter().map(|(_, n)| n.transmitted()).sum();
+        (rx, tx)
+    }
 }
