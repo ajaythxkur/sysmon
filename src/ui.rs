@@ -8,6 +8,16 @@ use ratatui::{
 use crate::app::App;
 use crate::system::SystemData;
 
+fn gauge_color(pct: f64) -> Color {
+    if pct >= 80.0 {
+        Color::Red
+    } else if pct >= 50.0 {
+        Color::Yellow
+    } else {
+        Color::Green
+    }
+}
+
 pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
     let sys = &data.sys;
 
@@ -24,16 +34,24 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
     let global_cpu = sys.global_cpu_usage();
     let cpu_gauge = Gauge::default()
         .block(Block::default().title(" CPU Usage ").borders(Borders::ALL))
-        .gauge_style(Style::default().fg(Color::Cyan))
+        .gauge_style(Style::default().fg(gauge_color(global_cpu as f64)))
         .percent(global_cpu as u16);
     f.render_widget(cpu_gauge, top_chunks[0]);
 
     let total_mem = sys.total_memory() as f64;
     let used_mem = sys.used_memory() as f64;
-    let mem_pct = if total_mem > 0.0 { (used_mem / total_mem) * 100.0 } else { 0.0 };
+    let mem_pct = if total_mem > 0.0 {
+        (used_mem / total_mem) * 100.0
+    } else {
+        0.0
+    };
     let mem_gauge = Gauge::default()
-        .block(Block::default().title(" Memory Usage ").borders(Borders::ALL))
-        .gauge_style(Style::default().fg(Color::Magenta))
+        .block(
+            Block::default()
+                .title(" Memory Usage ")
+                .borders(Borders::ALL),
+        )
+        .gauge_style(Style::default().fg(gauge_color(mem_pct)))
         .label(format!(
             "{:.1} GB / {:.1} GB ({:.1}%)",
             used_mem / 1_073_741_824.0,
@@ -47,7 +65,11 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
     processes.sort_by(|a, b| b.cpu_usage().partial_cmp(&a.cpu_usage()).unwrap());
 
     let header = Row::new(vec!["PID", "Process Name", "CPU %", "Memory (MB)"])
-        .style(Style::default().fg(Color::Yellow).add_modifier(Modifier::BOLD))
+        .style(
+            Style::default()
+                .fg(Color::Yellow)
+                .add_modifier(Modifier::BOLD),
+        )
         .height(1);
 
     let rows: Vec<Row> = processes
@@ -73,7 +95,11 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
         ],
     )
     .header(header)
-    .block(Block::default().title(" Active System Processes (Press 'q' to Quit) ").borders(Borders::ALL));
+    .block(
+        Block::default()
+            .title(" Active System Processes (Press 'q' to Quit) ")
+            .borders(Borders::ALL),
+    );
 
     f.render_widget(process_table, chunks[1]);
 }
