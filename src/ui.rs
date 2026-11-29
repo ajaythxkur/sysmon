@@ -36,19 +36,23 @@ fn info_row(label: &str, value: &str) -> ratatui::text::Line<'static> {
 pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
     let sys = &data.sys;
 
+    let cpu_count = data.sys.cpus().len();
+    let core_rows = ((cpu_count + 3) / 4) as u16; // 4 cores per row, rounded up
+
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(8), // system info panel
-            Constraint::Length(5), // cpu + memory gauges
-            Constraint::Min(10),   // process table
+            Constraint::Length(8),             // system info panel
+            Constraint::Length(core_rows * 3 + 1), // per-core CPU bars
+            Constraint::Length(5),             // global gauges
+            Constraint::Min(10),               // process table
         ])
         .split(f.area());
 
     let top_chunks = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Percentage(50), Constraint::Percentage(50)])
-        .split(chunks[1]);
+        .split(chunks[2]);
 
     let info_text = Text::from(vec![
         info_row("Host", &data.hostname),
@@ -66,6 +70,50 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
     );
 
     f.render_widget(info_panel, chunks[0]);
+
+    // Per-core CPU bars
+    let cpus: Vec<_> = data.sys.cpus().iter().collect();
+    let core_area = chunks[1];
+
+    // split core_area into rows of 4
+    let num_rows = (cpus.len() + 3) / 4;
+    let row_constraints: Vec<Constraint> = (0..num_rows)
+    .map(|_| Constraint::Length(3))
+    .collect();
+
+    let core_rows_areas = Layout::default()
+        .direction(Direction::Vertical)
+        .constraints(row_constraints)
+        .split(core_area);
+
+    for (row_idx, row_area) in core_rows_areas.iter().enumerate() {
+        let start = row_idx * 4;
+        let end = (start + 4).min(cpus.len());
+        let row_cpus = &cpus[start..end];
+
+        let col_constraints: Vec<Constraint> = row_cpus
+            .iter()
+            .map(|_| Constraint::Ratio(1, row_cpus.len() as u32))
+            .collect();
+
+        let cols = Layout::default()
+            .direction(Direction::Horizontal)
+            .constraints(col_constraints)
+            .split(*row_area);
+
+        for (col_idx, cpu) in row_cpus.iter().enumerate() {
+            let usage = cpu.cpu_usage() as f64;
+            let gauge = Gauge::default()
+                .block(
+                    Block::default()
+                        .title(format!(" {} ", cpu.name()))
+                        .borders(Borders::ALL),
+                )
+                .gauge_style(Style::default().fg(gauge_color(usage)))
+                .percent(usage as u16);
+            f.render_widget(gauge, cols[col_idx]);
+        }
+    }
 
     let global_cpu = sys.global_cpu_usage();
     let cpu_gauge = Gauge::default()
@@ -110,7 +158,7 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
 
     let rows: Vec<Row> = processes
         .iter()
-        .take(chunks[2].height.saturating_sub(4) as usize)
+        .take(chunks[3].height.saturating_sub(4) as usize)
         .map(|p| {
             Row::new(vec![
                 Cell::from(p.pid().to_string()),
@@ -137,5 +185,5 @@ pub fn draw(f: &mut Frame, _app: &App, data: &SystemData) {
             .borders(Borders::ALL),
     );
 
-    f.render_widget(process_table, chunks[2]);
+    f.render_widget(process_table, chunks[3]);
 }

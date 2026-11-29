@@ -1,4 +1,4 @@
-use sysinfo::{Networks, System};
+use sysinfo::{MINIMUM_CPU_UPDATE_INTERVAL, Networks, System};
 
 pub struct SystemData {
     pub sys: System,
@@ -14,6 +14,8 @@ impl SystemData {
     pub fn new() -> Self {
         let mut sys = System::new_all();
         sys.refresh_all();
+        std::thread::sleep(MINIMUM_CPU_UPDATE_INTERVAL);
+        sys.refresh_cpu_usage();
 
         let hostname = System::host_name().unwrap_or_else(|| "Unknown".to_string());
         let os_name = System::long_os_version().unwrap_or_else(|| "Unknown".to_string());
